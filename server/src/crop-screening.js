@@ -156,3 +156,12 @@ export function screeningLimit() {
     counts.set(request.ip, count + 1)
   }
 }
+
+export function registerGuestScreening(app, fetchWeather) {
+  app.post('/api/screening/guest', { bodyLimit: 32_768, preHandler: screeningLimit() }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') return reply.code(415).send({ error: 'invalid-content-type' })
+    const { profile, input, weather } = request.body ?? {}
+    return sendScreening(await runScreening({ profile, input, consent: weather === true, fetchWeather }), reply)
+  })
+}

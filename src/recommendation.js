@@ -9,7 +9,8 @@ import {measure} from './land-geometry.js';
 import {landType,sameLandType} from './land-type.js';
 import {factorChecklist, labels, scoreBar, scoreCalculation} from './screening-score.js';
 const $=id=>document.getElementById(id),key='automotion.recommendation.v1';
-const demoMode=new URLSearchParams(location.search).get('demo')==='1';
+const standalone=document.documentElement.hasAttribute('data-standalone');
+const demoMode=standalone||new URLSearchParams(location.search).get('demo')==='1';
 const demoLand={
  version:1,
  name:'Greenhouse demo',
@@ -45,14 +46,31 @@ $('run').disabled=!land;
 $('restore').disabled=!land || demoMode;
 $('restore').hidden=demoMode;
 $('open-farm').hidden=demoMode;
-$('exit-demo').hidden=!demoMode;
-if(demoMode){
- $('climate-info').textContent='Input contoh sudah diisi. Klik Analisis tanaman untuk menguji skor, validator, dan chat dengan lahan demo.';
- $('indoor-temp').value='27';
+$('exit-demo').hidden=!demoMode||standalone;
+if(standalone){
+ document.title='Uji AI standalone · Automotion';
+ $('recommendation-title').textContent='Uji AI screening tanaman';
+ $('standalone-scenarios').hidden=false;
+}
+function fillDemo({temperature='27', ph='6.5'}={}){
+ $('indoor-temp').value=temperature;
  $('water').value='reliable';
  $('soil').value='loam';
  $('drain').value='good';
- $('ph').value='6.5';
+ $('ph').value=ph;
+ $('usable').value='80';
+}
+if(demoMode){
+ $('climate-info').textContent='Input contoh sudah diisi. Klik Analisis tanaman untuk menguji skor, validator, dan chat dengan lahan demo.';
+ fillDemo();
+}
+if(standalone){
+ $('standalone-scenarios').addEventListener('click',event=>{
+   const scenario=event.target.closest('button')?.dataset.scenario;
+   if(!scenario)return;
+   fillDemo({temperature:scenario==='blocked'?'40':'27',ph:scenario==='missing'?'':'6.5'});
+   $('assessment').dispatchEvent(new Event('input'));
+ });
 }
 const accountRequest = !demoMode && account && account.mode !== 'guest' ? accountStorageApi(account) : null;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}

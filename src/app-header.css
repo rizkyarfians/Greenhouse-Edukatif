@@ -125,3 +125,6 @@
   [data-app-header] .home-nav a { gap: 5px; padding-inline: 8px; font-size: 13px; }
   [data-app-header] .home-nav svg { width: 15px; height: 15px; }
 }
+
+[data-standalone] :is(.home-nav, #account-login, .workflow-back, .eyebrow) { display: none; }
+[data-standalone] .app-header-row { display: flex; min-height: 64px; }

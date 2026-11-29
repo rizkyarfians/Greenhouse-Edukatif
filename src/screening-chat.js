@@ -4,7 +4,7 @@ import {factorChecklist, labels, scoreBar, scoreCalculation} from './screening-s
 
 const storageKey = 'automotion:screening-chat:v1';
 const format = (value, digits = 1) => value.toLocaleString('id-ID', {maximumFractionDigits: digits});
-const emptyMessage = 'Aku bisa bantu menemukan menu dan menjelaskan hasil screening setelah kamu menjalankan Analisis tanaman.';
+const appGuide = 'Aku bisa bantu menemukan menu dan menjelaskan hasil screening setelah kamu menjalankan Analisis tanaman.';
 
 function limitedReport(report) {
   const {calculation, field, version, coverage, landType, weather} = report.verification;
@@ -62,7 +62,8 @@ function describeWeather({verification, cropClimate}, format) {
     ', hujan ' + coverage.rain.days + '/' + coverage.rain.expected + '.', basis];
 }
 
-export function createScreeningChat() {
+export function createScreeningChat({standalone = false} = {}) {
+  const emptyMessage = standalone ? 'Klik Analisis tanaman untuk mulai. Setelah itu aku bisa menjelaskan skor dan faktor pembatasnya.' : appGuide;
   const launcher = document.createElement('button');
   launcher.type = 'button';
   launcher.className = 'chat-launcher';
@@ -112,11 +113,11 @@ export function createScreeningChat() {
     context.textContent = report ? 'Hasil terakhir · ' + landName + ' · ' +
       new Date(report.createdAt).toLocaleString('id-ID', {dateStyle: 'short', timeStyle: 'short'}) : 'Panduan aplikasi';
     const onRecommendation = currentPage === 'recommendation.html';
-    link.hidden = onRecommendation && Boolean(scope);
+    link.hidden = standalone || (onRecommendation && Boolean(scope));
     link.href = !scope ? './index.html' : report ? './recommendation.html' : './scan.html';
     link.textContent = !scope ? 'Masuk atau lanjut sebagai tamu' : report ? 'Buka rekomendasi tanaman' : 'Buka Scan lahan';
     const examples = report ? ['Kandidat teratas apa?', 'Data apa yang kurang?', 'Dari mana data cuaca?'] :
-      ['Cara scan lahan?', 'Cara analisis tanaman?', 'Di mana layout?'];
+      standalone ? ['Cara analisis tanaman?'] : ['Cara scan lahan?', 'Cara analisis tanaman?', 'Di mana layout?'];
     prompts.replaceChildren(...examples.map(question => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -155,6 +156,9 @@ export function createScreeningChat() {
 
   function replyTo(text) {
     const query = text.toLowerCase();
+    if (standalone && /cara.*analisis|cara.*rekomendasi|cara.*scan|ukur lahan|layout|patok/.test(query)) return [
+      'Pilih contoh uji atau isi kondisi budidaya, lalu klik Analisis tanaman. Buka Rincian skor atau tanya soal tanaman di chat.',
+    ];
     if (/cara.*scan|patok|ukur lahan/.test(query)) return [
       'Buka Scan lahan. Rekam patok GPS berurutan mengelilingi batas lahan, lalu simpan profil.',
     ];

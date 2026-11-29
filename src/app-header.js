@@ -9,10 +9,11 @@ import {createScreeningChat} from './screening-chat.js';
 
 const header = document.querySelector('[data-app-header]');
 const page = header.dataset.appHeader;
+const standalone = document.documentElement.hasAttribute('data-standalone');
 const dashboardPath = page === 'dashboard' ? '' : './dashboard.html';
 header.innerHTML = `
   <div class="app-header-row">
-    <a class="app-brand" href="${dashboardPath}#home-title"><span aria-hidden="true">${sprout}</span>Automotion</a>
+    <a class="app-brand" href="${standalone ? './' : dashboardPath + '#home-title'}"><span aria-hidden="true">${sprout}</span>Automotion</a>
     <nav class="home-nav" aria-label="Navigasi utama">
       <a id="nav-home" href="${dashboardPath}#home-title"><span aria-hidden="true">${dashboard}</span>Beranda</a>
       <a id="nav-scan" href="./scan.html"><span aria-hidden="true">${scan}</span>Scan lahan</a>
@@ -34,7 +35,7 @@ const status = document.getElementById('account-status');
 let account;
 
 initTheme(header.querySelector('.theme-toggle'));
-export const screeningChat = createScreeningChat();
+export const screeningChat = createScreeningChat({standalone});
 
 export function setHeaderSection(section) {
   for (const link of header.querySelectorAll('.home-nav a')) {
@@ -71,13 +72,14 @@ if (page === 'login') {
   });
 }
 
-export const headerAccount = currentSession().catch(() => null).then(session => {
+const session = standalone ? Promise.resolve({mode: 'guest', name: 'Standalone'}) : currentSession().catch(() => null);
+export const headerAccount = session.then(session => {
   setHeaderAccount(session);
   return session;
 });
 
 window.addEventListener('pageshow', async event => {
-  if (event.persisted && page !== 'dashboard') setHeaderAccount(await currentSession().catch(() => null));
+  if (!standalone && event.persisted && page !== 'dashboard') setHeaderAccount(await currentSession().catch(() => null));
 });
 
 logout.addEventListener('click', async () => {
