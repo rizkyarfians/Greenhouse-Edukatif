@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "ai:check": "node scripts/check-screening.js",
     "ai:standalone": "vite build --mode ai-standalone && node server/src/screening-standalone.js"
   },
   "keywords": [],
