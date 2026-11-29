@@ -7,9 +7,11 @@ import './workflow-theme.css';
 import {headerAccount} from './app-header.js';
 import {measure} from './land-geometry.js';
 import {landType,sameLandType} from './land-type.js';
+import {createScreeningChat} from './screening-chat.js';
 const $=id=>document.getElementById(id),key='automotion.recommendation.v1';
 const labels={candidate:'Kandidat awal',conditional:'Perlu perlakuan / verifikasi',incomplete:'Data belum lengkap',blocked:'Faktor pembatas terdeteksi'};
 const fmt=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('id-ID',{maximumFractionDigits:d}):'—';
+const chat=createScreeningChat(labels, fmt);
 let land=null, input=null, assessment=null, results=[], selected=null, running=false, formVersion=0;
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
 $('land-info').textContent='Memuat profil lahan…';
@@ -47,6 +49,10 @@ function render(){
  }
  details.append(node('p',r.coverage?'Skor = '+fmt(points,4)+' ÷ '+r.coverage+' × 100 ≈ '+r.score+' setelah pembulatan.':'Belum ada faktor dengan skor.','ls-note'));
  details.append(node('p','Batas awal suhu '+c.tempLimit.join('–')+' °C · batas awal pH '+c.phLimit.join('–')+'.','ls-note'));details.append(node('p','Kebutuhan air per siklus (indikatif): '+(c.waterMm?c.waterMm.join('–')+' mm, bukan volume irigasi':'belum tersedia untuk profil ini'),'ls-note'));card.append(details);
+ const ask=node('button','Tanya soal '+c.name,'secondary');
+ ask.type='button';
+ ask.addEventListener('click',()=>chat.askAbout(c.id));
+ card.append(ask);
  card.append(node('p','Kapasitas geometris: '+fmt(r.population,0)+' '+c.unit+' · jarak asumsi '+fmt(c.spacing[0]*100)+' × '+fmt(c.spacing[1]*100)+' cm','ls-note'));
  const button=node('button',r.verdict==='candidate'?'Pilih kandidat':'Pilih untuk simulasi saja');button.type='button';button.disabled=r.verdict==='blocked';button.addEventListener('click',()=>choose(r));card.append(button);$('crop-list').append(card);
  }
@@ -92,11 +98,13 @@ function displayReport(report) {
  results=report.results;
  input=report.input;
  showAudit(report);
+ chat.setReport(report);
  render();
 }
 
 function clearResults() {
  assessment=null; selected=null; results=[];
+ chat.setReport(null);
  $('plan').hidden=true;
  $('results').hidden=true;
 }
