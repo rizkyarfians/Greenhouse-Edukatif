@@ -8,6 +8,18 @@ import {headerAccount, screeningChat as chat} from './app-header.js';
 import {measure} from './land-geometry.js';
 import {landType,sameLandType} from './land-type.js';
 const $=id=>document.getElementById(id),key='automotion.recommendation.v1';
+const demoMode=new URLSearchParams(location.search).get('demo')==='1';
+const demoLand={
+ version:1,
+ name:'Greenhouse demo',
+ landType:'greenhouse',
+ points:[
+   {lat:-7.95,lon:112.63},
+   {lat:-7.95,lon:112.6302},
+   {lat:-7.9502,lon:112.6302},
+   {lat:-7.9502,lon:112.63},
+ ],
+};
 const labels={candidate:'Kandidat awal',conditional:'Perlu perlakuan / verifikasi',incomplete:'Data belum lengkap',blocked:'Faktor pembatas terdeteksi'};
 const fmt=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('id-ID',{maximumFractionDigits:d}):'—';
 let land=null, input=null, assessment=null, results=[], selected=null, running=false, formVersion=0;
@@ -16,7 +28,7 @@ $('land-info').textContent='Memuat profil lahan…';
 $('run').disabled=true;
 $('restore').disabled=true;
 
-Promise.all([loadLand(), headerAccount]).then(function init([saved, account]) {
+Promise.all([demoMode ? demoLand : loadLand(), headerAccount]).then(function init([saved, account]) {
 const m = saved && measure(saved.points);
 if (m?.valid) {
  land = {type:landType(saved.landType), name:saved.name, points:saved.points, areaM2:m.area,
@@ -28,9 +40,21 @@ $('indoor-fields').hidden=!greenhouse;
 $('indoor-temp').disabled=!greenhouse;
 $('climate-info').textContent=greenhouse?'Masukkan suhu rencana di dalam greenhouse. Iklim luar hanya konteks.':'Izinkan historis cuaca untuk memasukkan suhu luar ke penilaian.';
 if(greenhouse)$('drain').querySelector('option[value=paddy]').disabled=true;
+$('try-demo').hidden=Boolean(land);
 $('run').disabled=!land;
-$('restore').disabled=!land;
-const accountRequest = account && account.mode !== 'guest' ? accountStorageApi(account) : null;
+$('restore').disabled=!land || demoMode;
+$('restore').hidden=demoMode;
+$('open-farm').hidden=demoMode;
+$('exit-demo').hidden=!demoMode;
+if(demoMode){
+ $('climate-info').textContent='Input contoh sudah diisi. Klik Analisis tanaman untuk menguji skor, validator, dan chat dengan lahan demo.';
+ $('indoor-temp').value='27';
+ $('water').value='reliable';
+ $('soil').value='loam';
+ $('drain').value='good';
+ $('ph').value='6.5';
+}
+const accountRequest = !demoMode && account && account.mode !== 'guest' ? accountStorageApi(account) : null;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function list(title,items){const d=node('div');d.append(node('strong',title));const u=node('ul');for(const i of items)u.append(node('li',i));d.append(u);return d;}
 function render(){
@@ -52,7 +76,7 @@ function render(){
  ask.addEventListener('click',()=>chat.askAbout(c.id));
  card.append(ask);
  card.append(node('p','Kapasitas geometris: '+fmt(r.population,0)+' '+c.unit+' · jarak asumsi '+fmt(c.spacing[0]*100)+' × '+fmt(c.spacing[1]*100)+' cm','ls-note'));
- const button=node('button',r.verdict==='candidate'?'Pilih kandidat':'Pilih untuk simulasi saja');button.type='button';button.disabled=r.verdict==='blocked';button.addEventListener('click',()=>choose(r));card.append(button);$('crop-list').append(card);
+ const button=node('button',r.verdict==='candidate'?'Pilih kandidat':'Pilih untuk simulasi saja');button.type='button';button.disabled=r.verdict==='blocked';button.addEventListener('click',()=>choose(r));if(!demoMode)card.append(button);$('crop-list').append(card);
  }
 }
 function choose(r){if(r.verdict==='blocked')return;selected=r;$('plan').hidden=false;$('selection').textContent=r.crop.name+' · '+labels[r.verdict];$('capacity').textContent='Area efektif '+fmt(r.effectiveArea)+' m² · estimasi '+fmt(r.population,0)+' '+r.crop.unit+'. Tidak memperhitungkan polygon aktual, varietas, bedengan atau akses. '+(r.verdict==='candidate'?'Tetap perlu validasi lapangan.':'Hanya untuk simulasi, bukan rekomendasi tanam.');$('plan-status').textContent='';$('plan').scrollIntoView({block:'nearest'});}
@@ -88,7 +112,7 @@ function showAudit(report) {
  }
  $('audit-report').replaceChildren(...notes.map(note=>node('p',note,'ls-note')),refs);
  $('audit-replay').hidden = !report.id;
- $('audit-status').textContent = report.id ? 'Arsip akun: '+report.id : 'Hasil sesi tamu.';
+ $('audit-status').textContent = report.id ? 'Arsip akun: '+report.id : demoMode ? 'Hasil lahan demo.' : 'Hasil sesi tamu.';
 }
 
 function displayReport(report) {
@@ -137,7 +161,8 @@ async function analyze() {
    return false;
  } finally {
    running=false;
-   $('run').disabled=$('restore').disabled=false;
+   $('run').disabled=false;
+   $('restore').disabled=demoMode;
  }
 }
 $('assessment').addEventListener('submit',event=>{event.preventDefault();if(land)analyze();});
@@ -197,7 +222,8 @@ $('restore').addEventListener('click',async()=>{
      return;
    } finally {
      running=false;
-     $('run').disabled=$('restore').disabled=false;
+     $('run').disabled=false;
+   $('restore').disabled=demoMode;
    }
  } else {
    if(!await analyze())return;
