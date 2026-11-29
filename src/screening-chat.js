@@ -1,4 +1,24 @@
 import messageIcon from 'lucide-static/icons/message-circle.svg?raw';
+import './screening-chat.css';
+
+const storageKey = 'automotion:screening-chat:v1';
+const labels = {candidate:'Kandidat awal', conditional:'Perlu perlakuan / verifikasi',
+  incomplete:'Data belum lengkap', blocked:'Faktor pembatas terdeteksi'};
+const format = (value, digits = 1) => value.toLocaleString('id-ID', {maximumFractionDigits: digits});
+const emptyMessage = 'Aku bisa bantu menemukan menu dan menjelaskan hasil screening setelah kamu menjalankan Analisis tanaman.';
+
+function limitedReport(report) {
+  const {calculation, field, version, coverage, landType, weather} = report.verification;
+  const {status, provider, model, start, end, resolution} = weather;
+  return {
+    modelVersion: report.modelVersion, createdAt: report.createdAt,
+    cropClimate: {temperature: report.cropClimate.temperature},
+    verification: {calculation, field, version, coverage, landType, weather: {status, provider, model, start, end, resolution}},
+    results: report.results.map(({crop, score, coverage, verdict, checks, blocks, risks, missing}) => ({
+      crop: {id:crop.id, name:crop.name, species:crop.species}, score, coverage, verdict, checks, blocks, risks, missing,
+    })),
+  };
+}
 
 function findCrops(question, results) {
   const words = new Set(question.split(/[^\p{L}\p{N}]+/u));
@@ -35,13 +55,73 @@ function describeWeather({verification, cropClimate}, format) {
     ', hujan ' + coverage.rain.days + '/' + coverage.rain.expected + '.', basis];
 }
 
-export function createScreeningChat(labels, format) {
-  const panel = document.getElementById('screening-chat');
-  const log = document.getElementById('chat-messages');
-  const form = document.getElementById('chat-form');
-  const input = document.getElementById('chat-question');
-  document.getElementById('chat-icon').innerHTML = messageIcon;
-  let report, activeCrop;
+export function createScreeningChat() {
+  const launcher = document.createElement('button');
+  launcher.type = 'button';
+  launcher.className = 'chat-launcher';
+  launcher.setAttribute('aria-haspopup', 'dialog');
+  launcher.setAttribute('aria-controls', 'screening-chat');
+  launcher.innerHTML = '<span aria-hidden="true">' + messageIcon + '</span> Chat';
+  const panel = document.createElement('dialog');
+  panel.id = 'screening-chat';
+  panel.className = 'screening-chat';
+  panel.setAttribute('aria-labelledby', 'chat-title');
+  panel.innerHTML = `
+    <div class="screening-chat-content">
+      <div class="chat-heading">
+        <div><h2 id="chat-title">Asisten Automotion</h2><p id="chat-context"></p></div>
+        <form method="dialog"><button type="submit" class="chat-close" aria-label="Tutup chat">×</button></form>
+      </div>
+      <div id="chat-messages" role="log" aria-label="Percakapan"></div>
+      <a id="chat-link" href="./index.html">Masuk</a>
+      <div class="chat-prompts" role="group" aria-label="Contoh pertanyaan"></div>
+      <form id="chat-form">
+        <input id="chat-question" type="text" aria-label="Pertanyaan" placeholder="Ketik pertanyaan" maxlength="250" required>
+        <button type="submit">Kirim</button>
+      </form>
+    </div>`;
+  document.body.append(launcher, panel);
+  const log = panel.querySelector('#chat-messages');
+  const form = panel.querySelector('#chat-form');
+  const input = panel.querySelector('#chat-question');
+  const context = panel.querySelector('#chat-context');
+  const link = panel.querySelector('#chat-link');
+  const prompts = panel.querySelector('.chat-prompts');
+  let report, activeCrop, scope, landName;
+  const currentPage = location.pathname.split('/').at(-1) || 'index.html';
+
+  function open() {
+    if (!panel.open) panel.showModal();
+    if (matchMedia('(pointer: fine)').matches) input.focus();
+    log.scrollTop = log.scrollHeight;
+  }
+
+  launcher.addEventListener('click', open);
+
+  function updateChat() {
+    activeCrop = undefined;
+    log.replaceChildren();
+    input.value = '';
+    context.textContent = report ? 'Hasil terakhir · ' + landName + ' · ' +
+      new Date(report.createdAt).toLocaleString('id-ID', {dateStyle: 'short', timeStyle: 'short'}) : 'Panduan aplikasi';
+    const onRecommendation = currentPage === 'recommendation.html';
+    link.hidden = onRecommendation && Boolean(scope);
+    link.href = !scope ? './index.html' : report ? './recommendation.html' : './scan.html';
+    link.textContent = !scope ? 'Masuk atau lanjut sebagai tamu' : report ? 'Buka rekomendasi tanaman' : 'Buka Scan lahan';
+    const examples = report ? ['Kandidat teratas apa?', 'Data apa yang kurang?', 'Dari mana data cuaca?'] :
+      ['Cara scan lahan?', 'Cara analisis tanaman?', 'Di mana layout?'];
+    prompts.replaceChildren(...examples.map(question => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = question;
+      button.addEventListener('click', () => {
+        activeCrop = undefined;
+        ask(question);
+      });
+      return button;
+    }));
+    appendMessage('assistant', [report ? 'Mau bahas skor, data yang kurang, atau sumber cuaca dari hasil ini?' : emptyMessage]);
+  }
 
   function appendMessage(role, paragraphs) {
     const bubble = document.createElement('div');
@@ -60,6 +140,16 @@ export function createScreeningChat(labels, format) {
 
   function replyTo(text) {
     const query = text.toLowerCase();
+    if (/cara.*scan|patok|ukur lahan/.test(query)) return [
+      'Buka Scan lahan. Rekam patok GPS berurutan mengelilingi batas lahan, lalu simpan profil.',
+    ];
+    if (/layout|desain|simulasi/.test(query) && /cara|mana|buka|simpan/.test(query)) return [
+      'Pilih Layout di menu atas untuk membuka rancangan tersimpan atau membuat layout baru.',
+    ];
+    if (/cara.*analisis|cara.*rekomendasi/.test(query)) return [
+      'Simpan profil di Scan lahan, lanjut ke Analisis iklim lalu Rekomendasi tanaman. Isi kondisi budidaya dan klik Analisis tanaman.',
+    ];
+    if (!report) return [emptyMessage, 'Pertanyaan tentang skor dan cuaca bisa dijawab setelah hasil screening tersedia.'];
     const mentioned = findCrops(query, report.results);
     if (mentioned.length > 1) return ['Sebut satu tanaman per pertanyaan untuk melihat rincian skornya.'];
     if (mentioned.length) activeCrop = mentioned[0];
@@ -97,7 +187,7 @@ export function createScreeningChat(labels, format) {
   }
 
   function ask(question, crop) {
-    if (!report || !question.trim()) return;
+    if (!question.trim()) return;
     if (crop) activeCrop = crop;
     appendMessage('user', [question]);
     appendMessage('assistant', replyTo(question));
@@ -109,28 +199,38 @@ export function createScreeningChat(labels, format) {
     input.value = '';
     input.focus();
   });
-  for (const button of panel.querySelectorAll('.chat-prompts button')) {
-    button.addEventListener('click', () => {
-      activeCrop = undefined;
-      ask(button.textContent);
-    });
-  }
-
+  updateChat();
   return {
-    setReport(nextReport) {
-      report = nextReport;
-      activeCrop = undefined;
-      log.replaceChildren();
-      input.value = '';
-      panel.open = false;
-      if (report) appendMessage('assistant', ['Mau bahas tanaman apa? Aku bisa jelasin skor, data yang kurang, atau sumber cuaca dari analisis ini.']);
+    setAccount(account) {
+      const next = account ? (account.mode === 'guest' ? 'guest' : account.mode + ':' + account.uid) : null;
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(storageKey));
+        if (cached?.scope === next && next && cached.report?.createdAt === report?.createdAt && next === scope) return;
+        scope = next;
+        report = next && cached?.scope === next ? cached.report : undefined;
+        landName = report ? cached.landName : undefined;
+        if (cached && cached.scope !== next) sessionStorage.removeItem(storageKey);
+      } catch {
+        if (next === scope) return;
+        scope = next;
+        report = undefined;
+      }
+      updateChat();
+    },
+    setReport(nextReport, name) {
+      report = limitedReport(nextReport);
+      landName = name;
+      if (scope) {
+        try { sessionStorage.setItem(storageKey, JSON.stringify({scope, report, landName})); }
+        catch { /* The latest result is still available on this page. */ }
+      }
+      updateChat();
     },
     askAbout(id) {
       const crop = report?.results.find(result => result.crop.id === id);
       if (!crop) return;
-      panel.open = true;
+      open();
       ask('Kenapa skor ' + crop.crop.name + ' segitu?', crop);
-      input.focus();
     },
   };
 }

@@ -5,6 +5,7 @@ import folder from 'lucide-static/icons/folder.svg?raw';
 import {initTheme} from './theme.js';
 import {currentSession} from './account-session.js';
 import './app-header.css';
+import {createScreeningChat} from './screening-chat.js';
 
 const header = document.querySelector('[data-app-header]');
 const page = header.dataset.appHeader;
@@ -33,6 +34,7 @@ const status = document.getElementById('account-status');
 let account;
 
 initTheme(header.querySelector('.theme-toggle'));
+export const screeningChat = createScreeningChat();
 
 export function setHeaderSection(section) {
   for (const link of header.querySelectorAll('.home-nav a')) {
@@ -43,6 +45,7 @@ export function setHeaderSection(section) {
 
 export function setHeaderAccount(session) {
   account = session;
+  screeningChat.setAccount(session);
   const signedIn = Boolean(session && session.mode !== 'guest');
   label.textContent = session?.name ?? '';
   label.title = label.textContent;

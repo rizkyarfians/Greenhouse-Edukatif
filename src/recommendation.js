@@ -4,14 +4,12 @@ import './land-scanner.css';
 import './workspace-theme.css';
 import './recommendation.css';
 import './workflow-theme.css';
-import {headerAccount} from './app-header.js';
+import {headerAccount, screeningChat as chat} from './app-header.js';
 import {measure} from './land-geometry.js';
 import {landType,sameLandType} from './land-type.js';
-import {createScreeningChat} from './screening-chat.js';
 const $=id=>document.getElementById(id),key='automotion.recommendation.v1';
 const labels={candidate:'Kandidat awal',conditional:'Perlu perlakuan / verifikasi',incomplete:'Data belum lengkap',blocked:'Faktor pembatas terdeteksi'};
 const fmt=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('id-ID',{maximumFractionDigits:d}):'—';
-const chat=createScreeningChat(labels, fmt);
 let land=null, input=null, assessment=null, results=[], selected=null, running=false, formVersion=0;
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
 $('land-info').textContent='Memuat profil lahan…';
@@ -98,13 +96,12 @@ function displayReport(report) {
  results=report.results;
  input=report.input;
  showAudit(report);
- chat.setReport(report);
+ chat.setReport(report, land.name);
  render();
 }
 
 function clearResults() {
  assessment=null; selected=null; results=[];
- chat.setReport(null);
  $('plan').hidden=true;
  $('results').hidden=true;
 }
