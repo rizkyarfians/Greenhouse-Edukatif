@@ -7,6 +7,7 @@ import './workflow-theme.css';
 import {headerAccount, screeningChat as chat} from './app-header.js';
 import {measure} from './land-geometry.js';
 import {landType,sameLandType} from './land-type.js';
+import {factorChecklist, labels, scoreBar, scoreCalculation} from './screening-score.js';
 const $=id=>document.getElementById(id),key='automotion.recommendation.v1';
 const demoMode=new URLSearchParams(location.search).get('demo')==='1';
 const demoLand={
@@ -20,7 +21,6 @@ const demoLand={
    {lat:-7.9502,lon:112.63},
  ],
 };
-const labels={candidate:'Kandidat awal',conditional:'Perlu perlakuan / verifikasi',incomplete:'Data belum lengkap',blocked:'Faktor pembatas terdeteksi'};
 const fmt=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('id-ID',{maximumFractionDigits:d}):'—';
 let land=null, input=null, assessment=null, results=[], selected=null, running=false, formVersion=0;
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}}
@@ -57,67 +57,11 @@ if(demoMode){
 const accountRequest = !demoMode && account && account.mode !== 'guest' ? accountStorageApi(account) : null;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function list(title,items){const d=node('div');d.append(node('strong',title));const u=node('ul');for(const i of items)u.append(node('li',i));d.append(u);return d;}
-function scoreBar(score, label) {
- const bar=node('meter',undefined,'rc-score-bar');
- bar.min=0;
- bar.max=100;
- bar.value=score;
- bar.setAttribute('aria-label',label);
- return bar;
-}
-
-function factorChecklist(result) {
- const states={
-   match:['✓','Sesuai'],
-   partial:['◐','Sebagian sesuai'],
-   fail:['×','Tidak sesuai'],
-   missing:['–','Belum ada data'],
- };
- const checklist=node('ul',undefined,'rc-checklist');
- checklist.setAttribute('aria-label','Faktor penilaian');
- for(const check of result.checks){
-   const state=check.score===null?'missing':check.score===1?'match':check.score===0?'fail':'partial';
-   const [symbol,status]=states[state];
-   const row=node('li',undefined,'rc-check '+state);
-   const icon=node('span',symbol,'rc-check-icon');
-   icon.setAttribute('aria-hidden','true');
-   const content=node('div',undefined,'rc-check-content');
-   const heading=node('div',undefined,'rc-check-heading');
-   heading.append(node('strong',check.label),node('span',status,'rc-check-state'));
-   content.append(heading,node('p',check.reason,'ls-note'));
-
-   if(check.key==='temperature'||check.key==='ph'){
-     const temperature=check.key==='temperature';
-     const bounds=temperature?result.crop.tempLimit:result.crop.phLimit;
-     content.append(node('p','Batas screening '+bounds.join('–')+(temperature?' °C':''),'ls-note'));
-     if(check.score!==null){
-       const numericScore=check.score*100;
-       const line=node('div',undefined,'rc-check-score');
-       line.append(scoreBar(numericScore,'Skor '+check.label),node('strong',fmt(numericScore)+'/100'));
-       content.append(line);
-     }
-   } else if(check.score!==null && state==='partial') {
-     content.append(node('p','Skor faktor '+fmt(check.score*100)+'/100','ls-note'));
-   }
-   row.append(icon,content);
-   checklist.append(row);
- }
- return checklist;
-}
-
 function scoreDetails(result) {
- const {crop,checks,coverage,score}=result;
+ const {crop}=result;
  const details=node('details',undefined,'rc-score-details');
- details.append(node('summary','Rincian skor '+crop.name),factorChecklist(result));
- const calculation=node('details',undefined,'rc-calculation');
- calculation.append(node('summary','Lihat perhitungan bobot'));
- const scored=checks.filter(check=>check.score!==null);
- const points=scored.reduce((sum,check)=>sum+check.score*check.weight,0);
- for(const {label,score:factorScore,weight} of scored){
-   calculation.append(node('p',label+' · '+fmt(factorScore,4)+' × '+weight+' = '+fmt(factorScore*weight,4),'ls-note'));
- }
- calculation.append(node('p',coverage?'Skor = '+fmt(points,4)+' ÷ '+coverage+' × 100 ≈ '+score+' setelah pembulatan.':'Belum ada faktor dengan skor.','ls-note'));
- details.append(calculation,node('p','Kebutuhan air per siklus (indikatif): '+(crop.waterMm?crop.waterMm.join('–')+' mm, bukan volume irigasi':'belum tersedia untuk profil ini'),'ls-note'));
+ details.append(node('summary','Rincian skor '+crop.name),factorChecklist(result),scoreCalculation(result));
+ details.append(node('p','Kebutuhan air per siklus (indikatif): '+(crop.waterMm?crop.waterMm.join('–')+' mm, bukan volume irigasi':'belum tersedia untuk profil ini'),'ls-note'));
  return details;
 }
 

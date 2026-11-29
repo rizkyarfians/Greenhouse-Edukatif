@@ -1,0 +1,52 @@
+:is(.rc-card, .chat-message) .rc-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+}
+.rc-check {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--app-border);
+}
+.rc-check-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--app-sage);
+  color: var(--app-muted);
+  font-weight: 800;
+}
+.rc-check.match .rc-check-icon { background: var(--app-lime); color: #223920; }
+.rc-check.partial .rc-check-icon { background: #fae7b9; color: #6e4f18; }
+.rc-check.fail .rc-check-icon { background: #f8dbd4; color: #882e22; }
+.rc-check-heading, .rc-check-score {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.rc-check-state { font-size: 12px; color: var(--app-muted); }
+.rc-check-score { flex-wrap: nowrap; align-items: center; margin-top: 4px; }
+.rc-check-score strong { white-space: nowrap; font-size: 12px; }
+.rc-score-bar {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 7px;
+  color: var(--app-dark);
+  border: 0;
+  background: var(--app-sage);
+  border-radius: 999px;
+  appearance: none;
+}
+.rc-score-bar::-webkit-meter-bar { background: var(--app-sage); border: 0; height: 7px; }
+.rc-score-bar::-webkit-meter-optimum-value { background: var(--app-dark); border-radius: 999px; }
+.rc-score-bar::-moz-meter-bar { background: var(--app-dark); border-radius: 999px; }
+:is(.rc-card, .chat-message) .rc-calculation { margin: 0 0 8px; padding: 0; border: 0; }
+.rc-calculation summary { font-size: 13px; color: var(--app-muted); }

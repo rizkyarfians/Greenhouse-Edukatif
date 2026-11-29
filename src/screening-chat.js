@@ -1,9 +1,8 @@
 import messageIcon from 'lucide-static/icons/message-circle.svg?raw';
 import './screening-chat.css';
+import {factorChecklist, labels, scoreBar, scoreCalculation} from './screening-score.js';
 
 const storageKey = 'automotion:screening-chat:v1';
-const labels = {candidate:'Kandidat awal', conditional:'Perlu perlakuan / verifikasi',
-  incomplete:'Data belum lengkap', blocked:'Faktor pembatas terdeteksi'};
 const format = (value, digits = 1) => value.toLocaleString('id-ID', {maximumFractionDigits: digits});
 const emptyMessage = 'Aku bisa bantu menemukan menu dan menjelaskan hasil screening setelah kamu menjalankan Analisis tanaman.';
 
@@ -15,7 +14,7 @@ function limitedReport(report) {
     cropClimate: {temperature: report.cropClimate.temperature},
     verification: {calculation, field, version, coverage, landType, weather: {status, provider, model, start, end, resolution}},
     results: report.results.map(({crop, score, coverage, verdict, checks, blocks, risks, missing}) => ({
-      crop: {id:crop.id, name:crop.name, species:crop.species}, score, coverage, verdict, checks, blocks, risks, missing,
+      crop: {id:crop.id, name:crop.name, species:crop.species, tempLimit:crop.tempLimit, phLimit:crop.phLimit}, score, coverage, verdict, checks, blocks, risks, missing,
     })),
   };
 }
@@ -27,17 +26,25 @@ function findCrops(question, results) {
     question.includes(crop.species.toLowerCase()));
 }
 
-function describeScore(result, labels, format) {
-  const {crop, score, coverage, verdict, checks} = result;
-  const headline = score === null ? crop.name + ' belum memiliki skor.' :
-    crop.name + ' mendapat ' + score + '/100 dari faktor yang tersedia. Cakupan data ' + coverage + '%.';
-  const factors = checks.map(({label, score, weight, reason}) =>
-    label + ' · ' + (score === null ? 'belum diketahui' : format(score, 4) + ' × ' + weight) + ' · ' + reason);
-  const points = checks.reduce((sum, check) => sum + (check.score ?? 0) * check.weight, 0);
+function describeScore(result) {
+  const {crop, score, coverage, verdict} = result;
+  const heading = document.createElement('div');
+  heading.className = 'chat-score-heading';
+  const title = document.createElement('strong');
+  title.textContent = crop.name;
+  const value = document.createElement('span');
+  value.textContent = score === null ? 'Belum ada skor' : score + '/100';
+  heading.append(title, value);
+
+  const context = document.createElement('p');
+  context.className = 'ls-note';
+  context.textContent = 'Cakupan data ' + coverage + '% · ' + labels[verdict];
   return [
-    headline + ' Status: ' + labels[verdict] + '.',
-    ...factors,
-    ...(coverage ? ['Rumus skor: ' + format(points, 4) + ' ÷ ' + coverage + ' × 100, lalu dibulatkan.'] : []),
+    heading,
+    ...(score === null ? [] : [scoreBar(score, 'Skor keseluruhan ' + crop.name)]),
+    context,
+    factorChecklist(result),
+    scoreCalculation(result),
     ...result.blocks,
   ];
 }
@@ -130,12 +137,20 @@ export function createScreeningChat() {
     name.textContent = role === 'user' ? 'Kamu' : 'Asisten screening';
     bubble.append(name);
     for (const paragraph of paragraphs) {
-      const text = document.createElement('p');
-      text.textContent = paragraph;
-      bubble.append(text);
+      if (typeof paragraph === 'string') {
+        const text = document.createElement('p');
+        text.textContent = paragraph;
+        bubble.append(text);
+      } else {
+        bubble.append(paragraph);
+      }
     }
     log.append(bubble);
-    log.scrollTop = log.scrollHeight;
+    if (bubble.offsetHeight > log.clientHeight) {
+      log.scrollTop += bubble.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    } else {
+      log.scrollTop = log.scrollHeight;
+    }
   }
 
   function replyTo(text) {
@@ -177,7 +192,7 @@ export function createScreeningChat() {
         return concerns.length ? [activeCrop.crop.name + ' punya catatan berikut.', ...concerns] :
           ['Screening ' + activeCrop.crop.name + ' tidak mencatat faktor pembatas atau risiko tambahan.'];
       }
-      return describeScore(activeCrop, labels, format);
+      return describeScore(activeCrop);
     }
     if (/skor|kenapa|nilai|faktor|hitung/.test(query)) return [
       'Skor dihitung dari jumlah kontribusi faktor, dibagi jumlah bobot faktor yang punya data, lalu dikali 100.',

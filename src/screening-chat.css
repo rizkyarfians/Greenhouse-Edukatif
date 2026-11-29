@@ -86,3 +86,17 @@ button.chat-launcher {
 }
 #chat-form button { background: var(--app-dark); color: var(--theme-on-accent, #fff); font-weight: 750; }
 #chat-link { justify-self: start; font-weight: 700; color: var(--app-dark); }
+
+.chat-score-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 5px 0 4px;
+  font-weight: 750;
+}
+.chat-score-heading strong { color: var(--app-ink); font-size: 16px; }
+.chat-message .ls-note { color: var(--app-muted); font-size: 12px; }
+.chat-message .rc-check { padding: 6px 0; }
+.chat-message .rc-checklist { margin: 6px 0; }
+.chat-message .rc-check-score strong { color: var(--app-ink); }
