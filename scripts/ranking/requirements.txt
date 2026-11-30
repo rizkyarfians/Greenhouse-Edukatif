@@ -1,0 +1,2 @@
+xgboost-cpu>=3,<4; platform_machine == "AMD64" or platform_machine == "x86_64" and sys_platform == "linux"
+xgboost>=3,<4; platform_machine != "AMD64" and (platform_machine != "x86_64" or sys_platform != "linux")
