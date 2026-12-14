@@ -5,6 +5,7 @@ const pages = {
   main: 'index.html',
   dashboard: 'dashboard.html',
   scan: 'scan.html',
+  soilFertility: 'soil-fertility.html',
   climate: 'climate.html',
   recommendation: 'recommendation.html',
   farm: 'farm.html',

@@ -77,7 +77,7 @@ document.querySelector('[data-land-icon=rice]').innerHTML = sprout;
 
 const workspaceIcons = {
   'scan-line': scanIcon, folder: folderIcon,
-  box: boxIcon, map: mapIcon, 'chevron-left': chevronLeft, save: saveIcon,
+  box: boxIcon, map: mapIcon, 'chevron-left': chevronLeft, save: saveIcon, sprout,
 };
 for (const icon of document.querySelectorAll('[data-workspace-icon]')) {
   icon.innerHTML = workspaceIcons[icon.dataset.workspaceIcon];
